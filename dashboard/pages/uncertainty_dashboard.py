@@ -3,7 +3,8 @@ uncertainty_dashboard.py — MC Dropout & Uncertainty Analysis
 ------------------------------------------------------------
 Standard accuracy and mean_uncertainty values are sourced directly from the
 Kaggle training logs (session ~6692s), since these fields were not written
-to metrics.json. MC accuracy and EER match the stored metrics.json files.
+to metrics.json. These values come from an earlier run: its MC accuracy and EER
+DO NOT match the stored metrics.json files used by the other pages.
 """
 
 import sys
@@ -101,7 +102,7 @@ st.sidebar.info(
     "T = 30 stochastic forward passes per sample.\n\n"
     "**Mean uncertainty** = mean std-dev of class probability "
     "distributions across MC passes, averaged over all validation samples.\n\n"
-    "**MC Gain** = MC accuracy − single-pass standard accuracy."
+    "**MC Gain** = accuracy of 30 averaged passes − accuracy of one pass. Dropout is active in both."
 )
 selected = st.sidebar.multiselect(
     "Models", options=MODEL_ORDER, default=MODEL_ORDER
@@ -126,8 +127,13 @@ st.markdown(
     "Each validation sample undergoes **T = 30 stochastic forward passes** "
     "with dropout active. The final prediction is the argmax of the mean "
     "probability vector. **Mean uncertainty** is the mean standard deviation "
-    "of those probability distributions across all samples — a genuine "
-    "Bayesian uncertainty estimate, not a fold variance proxy."
+    "of those probability distributions across all samples. "
+    "It has not been calibrated."
+)
+st.warning(
+    "This page uses an earlier training run. Its accuracies differ from the "
+    "published results on the other pages (for example, fusion averages 88.3% "
+    "here and 94.0% there)."
 )
 st.divider()
 
@@ -164,7 +170,7 @@ st.divider()
 # TABS
 # ─────────────────────────────────────────────────────────────────────────────
 tab1, tab2, tab3, tab4 = st.tabs([
-    "Standard vs MC Accuracy",
+    "Single-Pass vs MC Accuracy",
     "MC Gain Analysis",
     "Uncertainty",
     "Uncertainty vs Performance",
@@ -174,9 +180,9 @@ tab1, tab2, tab3, tab4 = st.tabs([
 with tab1:
     st.subheader("Single-Pass vs Monte Carlo Accuracy")
     st.caption(
-        "Faded bars = standard accuracy (dropout off, one pass). "
+        "Faded bars = one stochastic pass (dropout on). "
         "Solid bars = MC accuracy (dropout on, T=30 passes averaged). "
-        "The gap is the empirical benefit of Bayesian inference."
+        "The gap shows the effect of averaging passes. Accuracy with dropout off was not measured."
     )
 
     fig = go.Figure()
@@ -184,7 +190,7 @@ with tab1:
         row = filt_sum[filt_sum["Model"] == model].iloc[0]
         col = colors.get(model, "#888")
         fig.add_bar(
-            name=f"{model} — Standard",
+            name=f"{model} — Single pass",
             x=[model], y=[row["Std_Acc"]],
             marker_color=col, opacity=0.40,
             text=[f"{row['Std_Acc']:.3f}"], textposition="outside",
@@ -210,7 +216,7 @@ with tab1:
             filt_fold, x="Fold", y="Std_Acc",
             color="Model", markers=True,
             color_discrete_map=colors,
-            title="Standard Accuracy per fold",
+            title="Single-pass accuracy per fold",
             line_dash_sequence=["dash"],
         )
         fig_std.update_layout(yaxis=dict(range=[0, 1.05]), height=400,
@@ -229,10 +235,10 @@ with tab1:
 
 # ── TAB 2 ────────────────────────────────────────────────────────────────────
 with tab2:
-    st.subheader("MC Gain = MC Accuracy − Standard Accuracy")
+    st.subheader("MC Gain = MC Accuracy − Single-Pass Accuracy")
     st.caption(
-        "Positive = MC averaging helps. Negative = model is too unreliable "
-        "for averaging to recover useful signal."
+        "Positive = averaging 30 passes scored higher than one pass. "
+        "Small differences can be noise."
     )
 
     left, right = st.columns(2)
@@ -272,27 +278,23 @@ with tab2:
     interpretations = {
         "Audio Lightweight": (
             "st.error", "−2.8pp average",
-            "Near-random representations. Averaging 30 random guesses "
-            "does not recover signal — it just averages noise. MC can "
-            "slightly hurt a model with nothing useful to amplify."
+            "Averaging did not help this weak model. The difference is "
+            "small compared with the variation between folds."
         ),
         "Audio Paper (CNNMC)": (
             "st.warning", "+0.9pp average",
-            "Good representations, already stable single-pass outputs. "
-            "Small consistent improvement — model is near its ceiling "
-            "before MC is applied."
+            "Single-pass outputs are already stable, so averaging "
+            "changes little."
         ),
         "Video Lightweight": (
             "st.success", "+10.3pp average",
-            "Strong representations but noisy per-sample predictions "
-            "(small-batch stochastic training). MC averaging does major "
-            "work: T=30 diverse views consistently correct single-pass errors."
+            "Dropout makes single passes noisy for this model, and "
+            "averaging removes much of that noise."
         ),
         "Multimodal Fusion": (
             "st.info", "+3.2pp average",
-            "Best overall representations. Moderate MC gain that is "
-            "consistent across all 5 folds — reliable improvement "
-            "on top of an already high accuracy baseline."
+            "Highest accuracy, with a moderate gain from averaging "
+            "in all five folds."
         ),
     }
     for col, model in zip(cols, MODEL_ORDER):
@@ -356,13 +358,9 @@ with tab3:
     st.plotly_chart(fig_box, use_container_width=True)
 
     st.info(
-        "📌 **Key finding:** Video Lightweight has the *highest* uncertainty "
-        "(σ̄ ≈ 0.0154) yet the largest MC gain (+10pp). "
-        "Multimodal Fusion has the *lowest* uncertainty (σ̄ ≈ 0.0115) "
-        "and the highest MC accuracy. "
-        "High uncertainty does not imply low quality — it reflects that strong "
-        "representations trained with small batches produce variable per-sample "
-        "outputs, which MC averaging then corrects."
+        "Video Lightweight has the highest mean uncertainty and the largest gain "
+        "from averaging. Multimodal Fusion has the highest accuracy. With four models, "
+        "these are observations, not a general rule."
     )
 
 # ── TAB 4 ────────────────────────────────────────────────────────────────────
@@ -389,9 +387,8 @@ with tab4:
         )
         st.plotly_chart(fig_s1, use_container_width=True)
         st.caption(
-            "High σ̄ + good representations → large MC gain (Video LW). "
-            "High σ̄ + poor representations → negative MC gain (Audio LW). "
-            "Uncertainty alone does not determine MC benefit."
+            "Four models are too few to establish a relationship between uncertainty "
+            "and the gain from averaging."
         )
 
     with right:
@@ -414,8 +411,7 @@ with tab4:
         )
         st.plotly_chart(fig_s2, use_container_width=True)
         st.caption(
-            "No monotonic relationship between uncertainty and accuracy. "
-            "Representation quality mediates the uncertainty–performance link."
+            "Average uncertainty per model does not rank the models by accuracy."
         )
 
     # All folds scatter

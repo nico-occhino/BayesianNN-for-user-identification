@@ -41,7 +41,7 @@ st.sidebar.title("BioVid Dashboard")
 st.sidebar.markdown("### Audio Architecture Analysis")
 st.sidebar.info(
     "Both models operate on **identical Mel Spectrogram inputs**. "
-    "Only the architecture differs: Lightweight (~153K params) vs Paper-Exact (~25M params). "
+    "Only the architecture differs: Lightweight (~153K params) vs Paper-Exact (~18.6M params). "
     "The gap shows the effect of model capacity on audio-only performance."
 )
 dl.sidebar_results_status()
@@ -55,7 +55,7 @@ metric_focus = st.sidebar.selectbox("Highlight metric", ["MC Accuracy", "EER"])
 st.title("BioVid Speaker Identification")
 st.markdown("## Audio Architecture Comparison")
 st.markdown(
-    "**Audio Lightweight** (GAP, ~153K params) vs **Audio Paper-Exact** (Spata et al. 2025, ~25M params). "
+    "**Audio Lightweight** (GAP, ~153K params) vs **Audio Paper-Exact** (Spata et al. 2025, ~18.6M params). "
     "Identical input: Mel Spectrogram (128 bins). Identical training protocol."
 )
 
@@ -86,7 +86,7 @@ with c2:
 with c3:
     if not lw.empty and not paper.empty:
         gain = paper.iloc[0]["MC_Accuracy"] - lw.iloc[0]["MC_Accuracy"]
-        st.metric("Accuracy Gain (Paper vs LW)", f"+{gain:.4f}", f"~163× more params")
+        st.metric("Accuracy Gain (Paper vs LW)", f"+{gain:.4f}", f"~120× more params")
 with c4:
     if not lw.empty and not paper.empty:
         eer_red = (lw.iloc[0]["EER"] - paper.iloc[0]["EER"]) / lw.iloc[0]["EER"]
@@ -297,8 +297,8 @@ with tab_insights:
         st.markdown(
             "### 1. Large Performance Gap\n"
             "The Paper-Exact model substantially outperforms Lightweight on audio. "
-            "A 163× parameter increase translates into a large, consistent accuracy gain "
-            "across all 5 folds."
+            "With about 120× more parameters, it scores higher "
+            "in all 5 folds."
         )
     with c2:
         st.markdown(
@@ -309,18 +309,16 @@ with tab_insights:
         )
     with c3:
         st.markdown(
-            "### 3. Audio Is Not Inherently Weak\n"
-            "The Lightweight failure on audio is a capacity problem, not an inherent modality problem. "
-            "The Paper architecture recovers >80% accuracy from the same Mel Spectrogram inputs."
+            "### 3. Architecture Matters for Audio\n"
+            "The two models differ in depth, pooling and size, so this comparison "
+            "does not show which of these causes the gap."
         )
     st.markdown("---")
     st.markdown(
         "### Interpretation\n"
-        "Audio requires greater representational capacity than video to extract reliable "
-        "speaker identity cues from BioVid's noisy, short-duration recordings. "
-        "The lightweight architecture works well for video (where the lip region is a strong "
-        "and clean signal) but is insufficient for audio (where spectro-temporal subtleties "
-        "need a deeper, wider projection to separate 43 identities)."
+        "On these recordings, the larger audio model identified speakers far better "
+        "than the small one. Both are measured on validation folds that were also "
+        "used to choose checkpoints."
     )
 
 if show_table:

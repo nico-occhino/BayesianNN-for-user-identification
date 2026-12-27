@@ -34,11 +34,10 @@ fold_df    = dl.build_fold_df()
 # SIDEBAR
 # =========================================================
 st.sidebar.title("BioVid Dashboard")
-st.sidebar.markdown("### Cross-Validation Robustness")
+st.sidebar.markdown("### Cross-Validation Folds")
 st.sidebar.info(
     "Fold-by-fold breakdown for all 4 models. "
-    "Confirms that the performance ranking is robust across splits, "
-    "not driven by a single favorable partition."
+    "Shows how much each model varies between folds."
 )
 dl.sidebar_results_status()
 
@@ -53,7 +52,7 @@ metric_choice     = st.sidebar.selectbox("Highlight metric", ["MC Accuracy", "EE
 # HEADER
 # =========================================================
 st.title("BioVid Speaker Identification")
-st.markdown("## Cross-Validation Robustness")
+st.markdown("## Cross-Validation Fold Analysis")
 st.markdown(
     "Fold-by-fold analysis of **all four models** under "
     "**5-fold stratified cross-validation** — 43 speakers, 650 videos."
@@ -314,17 +313,16 @@ with tab_insights:
     c1, c2, c3 = st.columns(3)
     with c1:
         st.markdown(
-            "### 1. Ranking Is Consistent\n"
-            "Across all 5 folds the performance order is preserved: "
-            "**Multimodal ≈ Video ≫ Audio Paper ≫ Audio LW**. "
-            "Results are not driven by a single favorable split."
+            "### 1. Ranking Mostly Holds\n"
+            "Multimodal is above Video in every fold, and Audio LW is always last. "
+            "Video is above Audio Paper in four of five folds; Audio Paper is "
+            "slightly ahead in Fold 5."
         )
     with c2:
         st.markdown(
-            "### 2. Video Folds 1–3 Plateau\n"
-            "Video Lightweight converges to exactly the same MC accuracy "
-            "(0.8923) in Folds 1–3, suggesting the model hits a consistent "
-            "performance ceiling on those splits."
+            "### 2. Folds Are Coarse\n"
+            "Each fold has 130 clips, so one clip changes accuracy by 0.77 points. "
+            "Identical values, such as Video in Folds 1–3, can occur by chance."
         )
     with c3:
         st.markdown(
@@ -337,8 +335,7 @@ with tab_insights:
     st.markdown("---")
     st.markdown(
         "### Interpretation\n"
-        "The fold-level analysis confirms that all conclusions are **robust across "
-        "cross-validation splits**. The audio model is consistently weak — systematic, "
-        "not split-specific. Video and multimodal maintain high performance across all "
-        "folds, supporting the reliability of the global ranking."
+        "Variation between folds describes this dataset only. It does not measure "
+        "performance in new recording sessions, because every fold contains clips "
+        "from the same sessions as its training data."
     )

@@ -175,7 +175,7 @@ class PaperCNNEncoder(nn.Module):
         Flatten                                         → (B, 32768)
         Dense(512) → ReLU                               → (B, 512)
 
-    Parameter count: ~25M  (dominated by Flatten→Dense(512): 32768×512 = 16.7M)
+    Parameter count: ~18.6M  (dominated by Flatten→Dense(512): 32768×512 = 16.7M)
     This is 160× more parameters than our lightweight GAP model.
 
     IMPORTANT: Requires fixed (128, 128) spatial input. Unlike CNNEncoder
