@@ -160,7 +160,7 @@ with tab_perf:
 
     # Efficiency chart: accuracy vs parameter count
     st.subheader("Efficiency: Accuracy vs Parameter Count")
-    param_num = df["Parameters"].map({"153K": 153, "307K": 307, "25M": 25000})
+    param_num = df["Parameters"].map({"153K": 153, "372K": 372, "18.6M": 18600})
     fig_eff = px.scatter(
         df.assign(Params_K=param_num),
         x="Params_K", y="MC_Accuracy",
@@ -181,7 +181,7 @@ with tab_perf:
     )
     st.plotly_chart(fig_eff, use_container_width=True)
     st.caption(
-        "Video LW achieves higher accuracy than Audio Paper-Exact using **163× fewer parameters**. "
+        "Video LW achieves higher accuracy than Audio Paper-Exact about **120× fewer parameters**. "
         "Efficiency outlier = Video Lightweight."
     )
 
@@ -314,29 +314,29 @@ with tab_insights:
             if not video.empty and not paper.empty:
                 diff = video.iloc[0]["MC_Accuracy"] - paper.iloc[0]["MC_Accuracy"]
                 st.markdown(
-                    f"### ⚡ Efficiency Paradox\n"
+                    f"### ⚡ Small Video vs Large Audio\n"
                     f"**Video LW** ({video.iloc[0]['Parameters']}) outperforms "
-                    f"**Audio Paper** (25M) by **+{diff:.4f}** accuracy — "
-                    f"using **163× fewer parameters**."
+                    f"**Audio Paper** (18.6M) by **+{diff:.4f}** accuracy — "
+                    f"with about **120× fewer parameters**."
                 )
         with c3:
             if not video.empty and not audio.empty:
                 diff = video.iloc[0]["MC_Accuracy"] - audio.iloc[0]["MC_Accuracy"]
                 st.markdown(
-                    f"### 👁 Modality Dominance\n"
+                    f"### 👁 Same Encoder, Different Input\n"
                     f"**Video** outperforms **Audio** (same architecture, same param count) "
-                    f"by **+{diff:.4f}** accuracy. Modality quality dominates capacity."
+                    f"by **+{diff:.4f}** validation accuracy."
                 )
 
     st.markdown("---")
     st.markdown(
         """
         ### Interpretation
-        Visual lip dynamics are the primary discriminative signal in BioVid. Audio contributes
-        complementary information only when fused — it cannot compensate for lack of visual data,
-        even when model capacity is dramatically increased. MC Dropout provides its largest gain
-        on the Video model, where high-quality features are present but single-pass predictions
-        are noisy due to small per-class sample counts.
+        Within this protocol, lip images separated the 43 speakers better than audio, and
+        fusion scored highest. The video model averages frame features, so it uses lip
+        appearance rather than movement. Lighting, background and device are tied to the
+        speaker, because most people were recorded in one short session. They may explain
+        part of the video result.
         """
     )
 

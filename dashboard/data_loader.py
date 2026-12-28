@@ -36,7 +36,7 @@ EXPERIMENTS = {
     "Audio Paper-Exact": {
         "folder":   "audio_paper",
         "modality": "Audio",
-        "params":   "25M",
+        "params":   "18.6M",
         "color":    "#FF7F0E",
     },
     "Video Lightweight": {
@@ -48,7 +48,7 @@ EXPERIMENTS = {
     "Multimodal Lightweight": {
         "folder":   "multimodal",
         "modality": "Multimodal",
-        "params":   "307K",
+        "params":   "372K",
         "color":    "#636EFA",
     },
 }
@@ -201,6 +201,12 @@ def missing_data_warning(model_name: str) -> None:
 
 
 def sidebar_results_status() -> None:
+    st.sidebar.warning(
+        "**Legacy validation results.** The same folds were used to select "
+        "checkpoints and to report accuracy, and clips from one recording "
+        "session appear on both sides of each split. These are not "
+        "independent test results."
+    )
     avail = check_availability()
     st.sidebar.markdown("---")
     st.sidebar.markdown("#### Results status")

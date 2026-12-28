@@ -39,7 +39,7 @@ mod_folds   = fold_df[fold_df["Model"].isin(MODALITY_MODELS)].copy()
 st.sidebar.title("BioVid Dashboard")
 st.sidebar.markdown("### Modality Comparison")
 st.sidebar.info(
-    "All three models share the identical **Lightweight GAP architecture (~153K params)**. "
+    "All three models use the same **Lightweight GAP encoder**: ~153K params for one modality, ~372K for fusion. "
     "Any performance difference is due to modality alone, not capacity."
 )
 dl.sidebar_results_status()
@@ -54,8 +54,7 @@ st.title("BioVid Speaker Identification")
 st.markdown("## Modality Comparison")
 st.markdown(
     "**Audio**, **Video**, and **Multimodal** — all using the identical "
-    "Lightweight GAP architecture (~153K parameters). "
-    "Performance differences reflect modality quality, not model capacity."
+    "Lightweight GAP encoder (~153K parameters per single-modality model, ~372K for fusion)."
 )
 
 if mod_summary.empty:
@@ -287,33 +286,28 @@ with tab_insights:
     c1, c2, c3 = st.columns(3)
     with c1:
         st.markdown(
-            "### 1. Video Dominates Audio\n"
-            "Under identical architecture and parameter count, "
-            "**video dramatically outperforms audio**. "
-            "This is a modality quality result — the visual lip stream "
-            "contains richer, lower-noise identity cues in BioVid."
+            "### 1. Video Scores Above Audio\n"
+            "With the same encoder and parameter count, video reached higher "
+            "validation accuracy than audio."
         )
     with c2:
         st.markdown(
-            "### 2. Multimodal Is Best\n"
-            "Late fusion consistently outperforms video-only, confirming that "
-            "audio contributes complementary signal when **combined** — even though "
-            "it fails as a standalone modality."
+            "### 2. Fusion Scores Highest\n"
+            "Late fusion scored above video alone in all five folds of this run. "
+            "Other runs gave different fusion scores."
         )
     with c3:
         st.markdown(
-            "### 3. Audio Alone Is Insufficient\n"
-            "The lightweight audio model essentially operates at near-chance level. "
-            "This is not fixable by the same architecture — it requires either "
-            "significantly more capacity (see Audio Paper) or a cleaner recording environment."
+            "### 3. Small Audio Model Is Weak\n"
+            "It scores about 28%, well above chance (about 2%) but far below the "
+            "larger audio model."
         )
     st.markdown("---")
     st.markdown(
         "### Interpretation\n"
-        "Visual lip dynamics are the primary discriminative signal in BioVid. "
-        "Audio contributes complementary information only when fused — it cannot "
-        "substitute for visual data at the same capacity level. "
-        "Multimodal late fusion is the optimal architecture for this dataset."
+        "Lip images were the most informative single input here. The model ignores "
+        "frame order, so this reflects appearance rather than lip movement, and "
+        "possibly the recording conditions of each speaker."
     )
 
 if show_table:

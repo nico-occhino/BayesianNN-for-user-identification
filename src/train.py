@@ -8,7 +8,7 @@ Supports three experiments via --mode flag:
     python train.py --mode multimodal  → Experiment 3: Late fusion (audio+video)
 
 All experiments use:
-    - Stratified 5-fold cross-validation (video-level, no data leak)
+    - Stratified 5-fold cross-validation (video-level; each fold is also used to select checkpoints)
     - MC Dropout inference (T=30 passes) after each fold
     - AMP (Automatic Mixed Precision) for faster GPU training
     - ReduceLROnPlateau scheduler with generous patience
@@ -92,7 +92,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--n_frames",    type=int,   default=16)
     p.add_argument("--paper",       action="store_true",
                    help="Use paper-exact architecture (Spata et al. 2025): "
-                        "4 blocks + Flatten + Dense(512), ~25M params, "
+                        "4 blocks + Flatten + Dense(512), ~18.6M params, "
                         "dropout=0.2. Only valid with --mode audio.")
 
     # LR scheduler
@@ -167,7 +167,7 @@ def build_model(args) -> nn.Module:
         if args.mode != "audio":
             raise ValueError("--paper is only supported with --mode audio")
         print("  ⚡ Using PAPER-EXACT architecture (Spata et al. 2025)")
-        print("     4 Conv blocks + Flatten + Dense(512) | ~25M params | dropout=0.2")
+        print("     4 Conv blocks + Flatten + Dense(512) | ~18.6M params | dropout=0.2")
         return PaperAudioModel(n_classes=args.n_classes, dropout_p=0.2)
 
     kw = dict(
@@ -374,7 +374,7 @@ def main():
 
     # ── Header ────────────────────────────────────────────────────────────────
     filter_label = args.filter.upper()
-    arch_label   = "PAPER (Spata et al. 2025, ~25M params)" if args.paper else "LIGHTWEIGHT (GAP, ~153K params)"
+    arch_label   = "PAPER (Spata et al. 2025, ~18.6M params)" if args.paper else "LIGHTWEIGHT (GAP, ~153K params)"
     print("=" * 60)
     print(f"  BioVid Speaker Identification — {args.mode.upper()} experiment")
     print(f"  Architecture: {arch_label}")

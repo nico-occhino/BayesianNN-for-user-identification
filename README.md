@@ -1,112 +1,82 @@
-# BioVid Speaker Identification: Multimodal Bayesian Deep Learning
+# BioVid: Audio-Visual Speaker Identification
 
-## 1. Project Objective
+A two-person academic project comparing audio, lip-image and fused neural networks for identifying 43 known speakers from short video clips. Monte Carlo Dropout is used to estimate predictive uncertainty.
 
-This repository implements a multimodal biometric authentication and speaker identification system. The primary research objective is to evaluate the discriminative power of visual lip kinematics versus acoustic speech signals in a constrained environment.
+> **Status of the results.** The figures below are **legacy validation results**. Each validation fold was also used to choose the checkpoint and adjust the learning rate, so they are optimistic. There is no independent test result yet. See [Limitations](#limitations).
 
-Furthermore, the project extends standard deterministic neural networks by integrating Monte Carlo Dropout (MC Dropout) to approximate Bayesian inference. This provides robust epistemic uncertainty quantification alongside classification, making the system suitable for liveness detection and spoof-rejection scenarios.
+## Dataset
 
-## 2. Dataset and Preprocessing
+[BioVid](https://github.com/spatam/BioVid) contains 650 clips of 43 speakers saying single words. Most speakers have 13 clips. The dataset is not included in this repository.
 
-The models are trained and evaluated on the **BioVid** dataset:
+- **Audio:** Mel spectrograms, normalised per clip.
+- **Video:** 16 frames of the cropped lip region, resized to 128×64.
 
-* **Scope:** 650 videos across 43 unique speakers (average of 15.1 videos per speaker).
-* **Visual Stream:** Pre-cropped lip region frames, sampled dynamically to $N=16$ frames per sequence, maintaining a 2:1 aspect ratio (128x64) to preserve spatial integrity.
-* **Audio Stream:** 2D Mel-Spectrogram representations extracted via `librosa`, standardized to a fixed temporal window to capture phonetic and prosodic cues.
-* **Dynamic Ground Truth Extraction:** To strictly prevent data leakage and task misalignment, the "correct password" for each user is not hardcoded. The ETL pipeline dynamically infers the true password by calculating the statistical mode (highest frequency spoken word) within each individual user's directory.
+## Models
 
-## 3. Model Architectures & The Efficiency Paradox
+| Model | Parameters | Notes |
+|---|---:|---|
+| Light audio | ~153K | Three convolutional blocks and global average pooling |
+| Reference audio | ~18.6M | Based on the CNN of Spata et al. (2025), reimplemented by us |
+| Light video | ~153K | Same encoder applied to each frame; frame features are averaged |
+| Fusion | ~372K | Audio and video features concatenated before classification |
 
-A core finding of this project is the demonstration that modality quality can dominate architectural capacity.
+The video model averages its frame features, so it ignores frame order. It uses lip appearance, not lip movement.
 
-1. **Lightweight Unimodal Encoders (~153K parameters):** A custom architecture utilizing 3 Convolutional blocks followed by `AdaptiveAvgPool2d(1)` (Global Average Pooling). This bypasses massive fully-connected layers, acting as a structural regularizer to prevent overfitting on the small 650-sample dataset.
-2. **Paper-Exact Audio Baseline (~25M parameters):** A strict architectural replication of the CNNMC model proposed by Spata et al. (2025). This massive network is utilized exclusively to establish a rigorous baseline for the audio-only modality.
-3. **Multimodal Late Fusion (~307K parameters):** Independent lightweight encoders process the Mel-spectrograms and the 16-frame kinematic sequences. The resulting latent representations are concatenated at the feature level before passing through a joint classification head.
+## Legacy validation results
 
-## 4. Bayesian Inference via MC Dropout
+Five-fold stratified cross-validation over clips, 30 MC Dropout passes. The ± values are standard deviations across folds.
 
-Standard inference yields deterministic outputs that cannot distinguish between data noise and model ignorance. In this pipeline, dropout ($p=0.4$) remains active during the evaluation phase.
+| Model | Validation accuracy | EER |
+|---|---:|---:|
+| Light audio | 28.5% ± 4.0 | 10.63% |
+| Reference audio | 81.8% ± 2.5 | 1.54% |
+| Light video | 87.5% ± 2.2 | 0.39% |
+| Fusion | 94.0% ± 2.9 | 0.19% |
 
-For each validation sample, the system executes $T=30$ stochastic forward passes. The final prediction is the argmax of the mean probability vector. The mean standard deviation across the 43-class distributions serves as the predictive uncertainty ($\bar{\sigma}$), providing a mathematical measure of the system's confidence in its authentication decision.
+Other runs of the fusion model gave 88.3%, 90.9% and 91.4%. Their exact settings were not all recorded. The dashboard's uncertainty page uses the 88.3% run. Training was not seeded, so differences of a few points should not be over-interpreted. EER is averaged over speakers with only 2–6 positive clips per fold, so it is a coarse estimate.
 
-## 5. Experimental Results
+Within this protocol, the small lip-image model scored higher than the much larger audio model. Our reimplementation of the reference audio model stayed below the 93.27% reported in the original paper.
 
-The system was evaluated using 5-Fold Stratified Cross-Validation to ensure robust performance metrics without identity leakage.
+## Limitations
 
-| Modality / Architecture | Parameter Count | MC Accuracy (T=30) | Equal Error Rate (EER) |
-| --- | --- | --- | --- |
-| **Audio** (Lightweight GAP) | ~153K | 0.2846 ± 0.039 | 10.63% |
-| **Audio** (Spata et al. 2025) | ~25M | 0.8184 ± 0.024 | 1.54% |
-| **Video** (Lightweight GAP) | ~153K | 0.8753 ± 0.021 | 0.39% |
-| **Multimodal** (Late Fusion) | **~307K** | **0.9400 ± 0.028** | **0.19%** |
+- **No independent test set.** Checkpoint selection, learning-rate scheduling and reporting used the same folds.
+- **Clips are not independent.** Most speakers were recorded in a single short session. Clips recorded seconds apart appear in both training and validation, so identity is confounded with lighting, background and device.
+- **Closed set.** All 43 speakers appear in training and validation. The models cannot recognise unknown speakers.
+- **Not an authentication system.** Liveness and spoofing were not tested.
+- **Uncertainty is not calibrated.** Calibration was not measured.
+- **The accompanying report** says that no speaker appears in both training and validation folds. That is incorrect.
 
-*Conclusion:* The 153K-parameter visual model significantly outperforms the 25M-parameter audio baseline. Fusing both modalities yields a highly separable identity distribution, reducing the Equal Error Rate to a near-perfect 0.19%.
+A corrected experiment is planned, with separate training, validation and test partitions and words held out per speaker.
 
-## 6. Repository Structure
+## Repository
 
 ```text
-biovid_project/
-├── data/                   # Raw BioVid dataset (git-ignored)
-├── src/                    # PyTorch deep learning pipeline
-│   ├── model.py            # GAP and CNNMC network topologies
-│   ├── train.py            # Training loop with AMP and 5-Fold CV
-│   ├── utils.py            # Dynamic labeling, EER calculation, plotting
-│   ├── audio_dataset.py    # Mel-spectrogram transformation
-│   └── video_dataset.py    # Kinematic frame extraction
-├── results/                # Evaluation artifacts and serialized metrics
-├── dashboard/              # Streamlit frontend for analytics
-│   ├── overview_dashboard.py
-    ├── data_loader.py
-│   └── pages/              # Multi-page routing architecture
-├── docs/                   # Academic documentation
-├── requirements.txt        # Python dependencies
-└── README.md
-
+src/         training, models, preprocessing and metrics
+results/     legacy checkpoints, histories, predictions and metrics
+dashboard/   Streamlit dashboard for the saved results
+docs/        project documentation
 ```
 
-## 7. Setup and Execution
+## Setup
 
-### Local Environment Setup
+Requires Python and `ffmpeg`. The legacy models were trained on a Kaggle Tesla T4 with PyTorch 2.9.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
+cd src
+python train.py --mode audio --epochs 200 --batch_size 32
+python train.py --mode audio --paper --epochs 100 --batch_size 32 --dropout_p 0.2
+python train.py --mode video --epochs 200 --batch_size 16
+python train.py --mode multimodal --epochs 200 --batch_size 16
 ```
 
-### Model Training
-
-The training pipeline supports Automatic Mixed Precision (AMP). Due to the parameter scale of the paper baseline, execution on a cloud GPU (e.g., NVIDIA Tesla T4) is recommended for the 25M model.
-
-```bash
-# 1. Train Audio (Lightweight)
-python src/train.py --mode audio
-
-# 2. Train Audio Baseline (Spata et al. 2025)
-python src/train.py --mode audio --paper
-
-# 3. Train Video (Lightweight)
-python src/train.py --mode video
-
-# 4. Train Multimodal (Late Fusion)
-python src/train.py --mode multimodal
-
-```
-
-### Dashboard Deployment
-
-To visualize the cross-validation metrics, confusion matrices, and the Bayesian uncertainty analysis, launch the local web server:
+These commands run the legacy protocol. Training is not seeded, so results will differ from the table. By default the script writes to `results/`: pass a different `--results_dir` to keep the saved results.
 
 ```bash
 cd dashboard
 streamlit run overview_dashboard.py
-
 ```
 
-*The interactive application will bind to `localhost:8501`.*
+## Authors
 
-## 8. Contributors
-
-* **Nicolò Occhino** 
-* **Francesca Calcagno** 
+Nicolò Occhino and Francesca Calcagno, University of Catania.
